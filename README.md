@@ -1,5 +1,9 @@
 # iSogCLR PyTorch Implementation
 
+For this project's configuration-based runs, baseline plots, and saved experiment
+records, see [EXPERIMENTS.md](EXPERIMENTS.md).
+Saved plots and measured development results are in [reports/](reports/README.md).
+
 In this repo, we show how to train a self-supervised model by using Global Contrastive Loss (GCL) on a widely used bimodal image-text dataset [CC3M](https://ai.google.com/research/ConceptualCaptions/download).
 
 ## Getting Started

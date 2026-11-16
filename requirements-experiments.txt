@@ -1,0 +1,2 @@
+# Install after requirements.txt; keep plotting compatible with numpy 1.26.
+matplotlib==3.8.4

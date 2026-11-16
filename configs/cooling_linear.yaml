@@ -1,0 +1,5 @@
+extends: cooling_control.yaml
+name: cooling_linear_2e20b
+temperature:
+  schedule: linear
+  end: 0.005

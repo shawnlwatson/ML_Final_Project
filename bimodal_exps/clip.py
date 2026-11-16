@@ -66,6 +66,9 @@ def train(model, data_loader, optimizer, tokenizer, epoch, max_epoch, warmup_ste
 
     for i,(image, text, idx, text_idx) in enumerate(metric_logger.log_every(data_loader, print_freq, header)):
         optimizer.zero_grad()
+        optimizer_step_skipped = False
+        if getattr(args, 'batch_start_callback', None):
+            args.batch_start_callback(epoch, i, len(data_loader))
 
         image = image.to(device, non_blocking=True)   
         idx = idx.to(device, non_blocking=True)
@@ -73,18 +76,25 @@ def train(model, data_loader, optimizer, tokenizer, epoch, max_epoch, warmup_ste
         text_input = tokenizer(text, padding='max_length', truncation=True, max_length=30, return_tensors="pt").to(device)
         
         # set learning rate for temperature network
-        optimizer.param_groups[2]["lr"] = optimizer.param_groups[0]["lr"] / 10.0
+        if len(optimizer.param_groups) > 2:
+            optimizer.param_groups[2]["lr"] = optimizer.param_groups[0]["lr"] / 10.0
 
         if grad_scaler is None:
             loss_ita, info_dict = model(image, text_input, idx=idx, text_idx=text_idx, epoch=epoch, max_epoch=max_epoch)
+            if not torch.isfinite(loss_ita):
+                raise FloatingPointError('Non-finite training loss')
             loss_ita.backward()
             optimizer.step()
         else:
             with torch.cuda.amp.autocast():
                 loss_ita, info_dict = model(image, text_input, idx=idx, text_idx=text_idx, epoch=epoch, max_epoch=max_epoch)
+            if not torch.isfinite(loss_ita):
+                raise FloatingPointError('Non-finite training loss')
+            previous_scale = grad_scaler.get_scale()
             grad_scaler.scale(loss_ita).backward()
             grad_scaler.step(optimizer)
             grad_scaler.update()
+            optimizer_step_skipped = grad_scaler.get_scale() < previous_scale
         
         metric_logger.update(loss_ita=loss_ita.item())
 
@@ -138,21 +148,24 @@ def train(model, data_loader, optimizer, tokenizer, epoch, max_epoch, warmup_ste
             metric_logger.update(lamda=0.0)
 
         metric_logger.update(lr=optimizer.param_groups[0]["lr"])
-        metric_logger.update(lr_temp_net=optimizer.param_groups[2]["lr"])
+        metric_logger.update(lr_temp_net=optimizer.param_groups[-1]["lr"])
+        if getattr(args, 'step_callback', None):
+            args.step_callback(epoch, i, len(data_loader), loss_ita.item(), optimizer.param_groups[0]['lr'],
+                               grad_scaler.get_scale() if grad_scaler else None, optimizer_step_skipped)
         if epoch==0 and i%step_size==0 and i<=warmup_iterations and scheduler is not None: 
             scheduler.step(i//step_size)
 
     # gather the stats from all processes
     metric_logger.synchronize_between_processes()
     print("Averaged stats:", metric_logger.global_avg())     
-    return {k: "{:.3f}".format(meter.global_avg) for k, meter in metric_logger.meters.items()}  
+    return {k: meter.global_avg for k, meter in metric_logger.meters.items()}
 
 
 """
     zero-shot transfer
     https://github.com/goel-shashank/CyCLIP/blob/52d77af2a5f1a4bff01b4c371d6b98e2d0340137/src/evaluate.py#L42
 """
-def create_zeroshot_dataloader(dataset_name, data_folder, image_size):
+def create_zeroshot_dataloader(dataset_name, data_folder, image_size, batch_size=512, num_workers=2):
     assert dataset_name in ['cifar10', 'cifar100', 'imagenet']
 
     if dataset_name == 'cifar10':
@@ -181,8 +194,8 @@ def create_zeroshot_dataloader(dataset_name, data_folder, image_size):
     else:
         dataset = datasets.ImageFolder(root=data_folder, transform=val_transform)
 
-    data_loader = torch.utils.data.DataLoader(dataset, batch_size=512, shuffle=False,
-                                              num_workers=2, pin_memory=True)
+    data_loader = torch.utils.data.DataLoader(dataset, batch_size=batch_size, shuffle=False,
+                                              num_workers=num_workers, pin_memory=True)
 
     data_loader.num_samples = len(dataset)
 
@@ -191,7 +204,7 @@ def create_zeroshot_dataloader(dataset_name, data_folder, image_size):
 
 
 @torch.no_grad()
-def zeroshot_transfer(model, data_loader, dataset_name, tokenizer, device):
+def zeroshot_transfer(model, data_loader, dataset_name, tokenizer, device, simple_prompt=False):
     model.eval()
 
     if dataset_name == 'cifar10':
@@ -203,6 +216,8 @@ def zeroshot_transfer(model, data_loader, dataset_name, tokenizer, device):
     else:
         raise ValueError(f"Unknown dataset: {dataset_name}")
     classes, templates = config["classes"], config["templates"]
+    if simple_prompt:
+        templates = [lambda c: f'a photo of a {c}.']
 
     text_embeddings = []
     for c in classes:
@@ -226,6 +241,8 @@ def zeroshot_transfer(model, data_loader, dataset_name, tokenizer, device):
         image_embedding = F.normalize(image_embed, dim=-1)
 
         logits = image_embedding @ text_embeddings
+        if not torch.isfinite(logits).all():
+            raise FloatingPointError('Non-finite zero-shot similarities; validation metrics are invalid')
         ranks = logits.topk(max(topk), 1)[1].T
         predictions = ranks == label
 
@@ -251,7 +268,7 @@ def evaluation(model, data_loader, tokenizer, device, args):
 
     texts = data_loader.dataset.text   
     num_text = len(texts)
-    text_bs = 256
+    text_bs = getattr(args, 'eval_text_batch_size', 256)
     text_embeds = []
     for i in range(0, num_text, text_bs):
         text = texts[i: min(num_text, i+text_bs)]
@@ -271,7 +288,7 @@ def evaluation(model, data_loader, tokenizer, device, args):
     image_embeds = torch.cat(image_embeds,dim=0)
     
     sims_matrix = image_embeds.to(device) @ text_embeds.to(device).t()
-    score_matrix_i2t = torch.full((len(data_loader.dataset.image),len(texts)),-100.0).to(device)
+    score_matrix_i2t = sims_matrix.new_full((len(data_loader.dataset.image), len(texts)), -100.0)
     
     num_tasks = utils.get_world_size()
     rank = utils.get_rank() 
@@ -280,18 +297,18 @@ def evaluation(model, data_loader, tokenizer, device, args):
     end = min(sims_matrix.size(0),start+step)
 
     for i,sims in enumerate(sims_matrix[start:end]): 
-        topk_sim, topk_idx = sims.topk(k=args.k_test, dim=0)
+        topk_sim, topk_idx = sims.topk(k=min(args.k_test, sims.numel()), dim=0)
         score_matrix_i2t[start+i, topk_idx] = topk_sim
         
     sims_matrix = sims_matrix.t()
-    score_matrix_t2i = torch.full((len(texts),len(data_loader.dataset.image)),-100.0).to(device)
+    score_matrix_t2i = sims_matrix.new_full((len(texts), len(data_loader.dataset.image)), -100.0)
     
     step = sims_matrix.size(0)//num_tasks + 1
     start = rank*step
     end = min(sims_matrix.size(0),start+step)    
     
     for i,sims in enumerate(sims_matrix[start:end]): 
-        topk_sim, topk_idx = sims.topk(k=args.k_test, dim=0)
+        topk_sim, topk_idx = sims.topk(k=min(args.k_test, sims.numel()), dim=0)
         score_matrix_t2i[start+i, topk_idx] = topk_sim
 
     if args.distributed:
@@ -309,6 +326,8 @@ def evaluation(model, data_loader, tokenizer, device, args):
             
 @torch.no_grad()
 def itm_eval(scores_i2t, scores_t2i, txt2img, img2txt):
+    if not np.isfinite(scores_i2t).all() or not np.isfinite(scores_t2i).all():
+        raise FloatingPointError('Non-finite retrieval similarities; validation metrics are invalid')
     
     #Images->Text 
     ranks = np.zeros(scores_i2t.shape[0])
@@ -602,7 +621,7 @@ def main(args):
             f.write("best epoch: %d"%best_epoch)             
 
             
-if __name__ == '__main__':
+def get_parser():
     parser = argparse.ArgumentParser()
 
     # data path
@@ -685,7 +704,12 @@ if __name__ == '__main__':
     parser.add_argument('--zs_dataset', default="", choices=['cifar10', 'cifar100', 'imagenet'])
     parser.add_argument('--zs_datafolder', default='./datasets', type=str)
 
-    args = parser.parse_args()
+    parser.add_argument('--momentum', default=0.9, type=float)
+    return parser
+
+
+if __name__ == '__main__':
+    args = get_parser().parse_args()
 
     if args.check_samples_tau:
         args.evaluate = True

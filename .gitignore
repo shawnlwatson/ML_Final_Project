@@ -6,3 +6,8 @@ job_output*
 __pycache__/
 output/
 checkpoints/
+data/
+results/
+.venv/
+.vscode/
+*:Zone.Identifier

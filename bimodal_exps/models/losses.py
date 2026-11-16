@@ -84,7 +84,14 @@ class SogCLR_Loss(nn.Module):
     def _sqh(self, x):
         return torch.max(torch.zeros_like(x), x + self.c) ** 2
 
+    @torch.cuda.amp.autocast(enabled=False)
     def forward(self, image_features, text_features, image_ids, text_ids, epoch):
+        # Keep the exponential moving-average estimator in FP32. In FP16 the
+        # 1e-8 epsilon rounds to zero and tiny exponentials can produce 0/0.
+        image_features = image_features.float()
+        text_features = text_features.float()
+        if not torch.isfinite(image_features).all() or not torch.isfinite(text_features).all():
+            raise FloatingPointError('Non-finite encoder features before SogCLR loss')
         
         #Inputs:
         #    image_features, text_features is l2-normalized tensor
