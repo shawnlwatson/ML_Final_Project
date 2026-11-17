@@ -4,6 +4,33 @@ These small, selected artifacts are committed so results remain visible on GitHu
 Raw run logs, full source/environment snapshots, data, and model weights remain
 under the ignored `results/`, `data/`, and `checkpoints/` directories locally.
 
+## Larger baseline-versus-cosine comparison
+
+[Training and validation plots](cosine_400/overview.png) ·
+[Temperature curves](cosine_400/temperature.png) ·
+[Metric summary](cosine_400/summary.csv) ·
+[Verification](cosine_400/verification.json) ·
+[Experiment notes](../notes/cosine_400_plan.md)
+
+![Larger cosine cooling comparison](cosine_400/overview.png)
+
+Both runs use AdamW, seed 42, 2 epochs of 400 batches of 128 over the same
+51,200 CC3M pairs. Validation uses 1,000 COCO images (5,001 captions) and 5,000
+ImageNet images with a single prompt. The temperature history policy and all
+other training settings are matched.
+
+| Method | Final image → text R@1 (%) | Final text → image R@1 (%) | Final ImageNet top-1 (%) | Final mean (%) |
+|---|---:|---:|---:|---:|
+| Fixed 0.01 | 23.1000 | 16.2168 | 13.5200 | 17.6123 |
+| Cosine 0.01 → 0.005 | 25.9000 | 16.1568 | 13.5000 | **18.5189** |
+
+Cosine improved the combined score by 0.9067 percentage points, primarily through
+image-to-text retrieval. This is promising single-seed evidence; replication is
+needed before claiming a consistent advantage. Different validation candidate
+pools make these scores unsuitable for direct comparison with the smaller
+screen below or the professor's full-protocol benchmarks. Per-epoch measurements
+are saved in `control_validation.jsonl` and `cosine_validation.jsonl`.
+
 ## Initial temperature-cooling comparison
 
 [Training and validation plots](initial_cooling/overview.png) ·

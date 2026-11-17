@@ -1,0 +1,19 @@
+{
+  "status": "verified",
+  "updates_per_run": 800,
+  "skipped_updates": [
+    0,
+    0
+  ],
+  "matching_data_manifests": true,
+  "matching_source_snapshots": true,
+  "source_snapshot_sha256": "7bebd3a0cba1a3e56f834b4a183e4322fe5a5c6badd9e4a1592d56df749b27d0",
+  "matching_learning_rate_histories": true,
+  "temperature_schedules_verified": true,
+  "run_ids": [
+    "20261116T234418Z_cooling_control_2e400b_a603db",
+    "20261117T025441Z_cooling_cosine_2e400b_75f1b4"
+  ],
+  "started_utc": "2026-11-16T23:44:15.853124+00:00",
+  "finished_utc": "2026-11-17T06:05:07.228261+00:00"
+}

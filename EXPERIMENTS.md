@@ -149,6 +149,22 @@ statistics are an approximation, not an exact temperature conversion.
 
 ### Metrics and saved-checkpoint evaluation
 
+The larger baseline-versus-cosine screen uses 51,200 training pairs, 2 epochs
+of 400 batches at batch size 128, and larger validation subsets (1,000 COCO
+images and 5,000 ImageNet images). To validate its setup or launch it:
+
+```bash
+python scripts/run_cooling_suite.py --name cosine_screen_2e400b \
+  --configs cooling_control_400.yaml cooling_cosine_400.yaml --preflight
+python -u scripts/run_cooling_suite.py --name cosine_screen_2e400b \
+  --configs cooling_control_400.yaml cooling_cosine_400.yaml
+```
+
+See [the larger-screen plan](notes/cosine_400_plan.md) for budget, evaluation
+differences, and decision criteria. The suite derives expected update counts
+from the run configuration and manifest, so both 40- and 800-update suites use
+the same verification and plotting tools.
+
 The runner evaluates before training and after every configured number of epochs,
 including the final epoch. Metrics are percentages:
 
