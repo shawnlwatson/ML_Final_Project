@@ -1,0 +1,6 @@
+extends: final_adamw_cosine_temp.yaml
+name: final_sgd_epoch_lr_cosine_0p03_0p005_100k_30e
+training:
+  opt: sgd
+  lr: 0.01
+  momentum: 0.9

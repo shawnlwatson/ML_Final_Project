@@ -1,5 +1,92 @@
 # Repeatable experiments
 
+## Prepared full assignment pair (on hold)
+
+See [the full-run audit](reports/full_run_audit/README.md) for the two 100k-pair,
+batch-128, 30-epoch configurations, notebook/source checks, full-data decoding
+audit, exact original LR schedule, synthetic GPU memory checks, and recovery
+commands. The user requested a hold before launch; neither full run has started.
+The final models use epoch-level cosine LR and temperature cosine 0.03 to 0.005.
+Full provided validation replaces the development subsets and single prompt;
+hidden tests are unavailable. Full training-state snapshots support epoch-boundary
+recovery while preserving model-only submission checkpoints.
+
+## Consolidated result folders
+
+Start at [`results/README.md`](results/README.md) locally or
+[`reports/README.md`](reports/README.md) for the selected report artifacts.
+There are four curated views: `adamw/promising`, `adamw/discarded`,
+`sgd/promising`, and `sgd/discarded`. Each has one chart, a compact table,
+and CSV/JSON metrics distinguishing final results from best checkpoints.
+Screens with different budgets/protocols/seeds have separate plot panels.
+
+All original run folders are now in `results/archive/runs/`; original suite
+and diagnostic folders are in `results/archive/suites_and_diagnostics/`;
+launch logs are in `results/archive/launches/`. Original artifacts are
+byte-for-byte preserved and mapped in `results/inventory.csv`; weights
+remain in `checkpoints/`. Archived metadata keeps its original absolute
+paths as historical evidence. The plotting CLI and suite reuse arguments
+resolve old run-directory names to the archive, and default reference paths
+in launch scripts have been updated. New runs still write directly to
+`results/` until the next consolidation.
+
+Rebuild curated views with `.venv/bin/python scripts/consolidate_results.py`.
+The command preserves original files, verifies hashes when moving them,
+and copies the four small report views into `reports/` for version control.
+
+## SGD learning-rate and temperature matrix (November 21)
+
+Run `.venv/bin/python scripts/run_sgd_temperature_matrix.py` to train two
+new SogCLR trials with cosine temperature 0.03 to 0.005: one with fixed LR
+0.01, one with batch cosine LR 0.01 to 0.0001. All schedules span the full
+800 batches without restarting at the epoch boundary. Both use two epochs
+of 400 batches, batch 128, 51,200 pairs, seed/data seed 42, Nesterov momentum
+0.9, weight decay 0.02, and the established COCO/ImageNet validation subsets.
+
+The wrapper reuses the two completed fixed-temperature 0.01 controls with
+the corresponding LR treatments, then creates a four-way comparison under
+`results/sgd_temperature_matrix_*/comparison/`. It checks paired non-temperature
+settings, identical data/protocol, installed packages, encoder/loss/training
+source, and the temperature scheduler. The cosine-LR control has identical
+runner and LR scheduler source. The fixed-LR historical control predates
+the optional batch-LR callback, a recorded limitation. AMP skips are reported.
+CSV/JSON summaries expose both best-epoch metrics and final-epoch metrics.
+Plots distinguish temperature ranges and LR schedules without run hashes.
+Add `--preflight` to validate references/data without launching GPU jobs.
+
+This matrix tests temperature cooling against fixed temperature 0.01 under
+each LR treatment. It does not isolate cooling from using a warmer starting
+temperature, nor establish a multi-seed or full-data result.
+
+## Batch cosine learning-rate comparison (November 20)
+
+`scripts/run_sgd_batch_lr_suite.py` launches two sequential SGD trials:
+LR 0.003 to 0.0001, then LR 0.01 to 0.0001. Both use Nesterov momentum
+0.9, weight decay 0.02, fixed SogCLR temperature 0.01, seed/data seed 42,
+51,200 pairs, batch 128, and two epochs of 400 batches. LR is evaluated
+before each batch using progress `step / (800 - 1)`, reaching the exact
+floor on the last batch without an epoch restart. The external epoch
+scheduler and warmup are disabled. This differs from earlier epoch-level
+cosine LR runs, whose second epoch used roughly half the initial LR.
+
+The wrapper generates a new-run comparison plus `comparison_with_fixed/`
+using the completed historical fixed-LR 0.01 control. It verifies matching
+data manifests, protocol, non-LR settings, installed packages, and all
+`bimodal_exps` Python sources. The runner has changed to add the optional
+batch LR callback; this limitation is recorded in suite metadata. The
+fixed control is reused without retraining. Its final score is 5.3530;
+its best checkpoint was epoch 1 at 5.9664. Judge final and best metrics
+consistently, inspect AMP skips, and treat a single-seed ranking as
+evidence for this budget rather than a universal optimizer conclusion.
+
+```bash
+PYTORCH_CUDA_ALLOC_CONF=max_split_size_mb:128 .venv/bin/python scripts/run_sgd_batch_lr_suite.py
+```
+
+For the fixed-temperature comparison of constant LR 0.03 against adaptive
+hypergradient Nesterov SGD (2 epochs, 400 batches each), see
+[the experiment plan](notes/hypergradient_sgd.md).
+
 Run commands from this repository in a WSL terminal. VS Code should use
 `${workspaceFolder}/.venv/bin/python`.
 
@@ -164,6 +251,80 @@ See [the larger-screen plan](notes/cosine_400_plan.md) for budget, evaluation
 differences, and decision criteria. The suite derives expected update counts
 from the run configuration and manifest, so both 40- and 800-update suites use
 the same verification and plotting tools.
+
+To run the wider cosine schedule (0.015 → 0.0025) while reusing the completed
+fixed-temperature and original cosine references, follow
+[notes/cosine_wide_400_plan.md](notes/cosine_wide_400_plan.md). The suite's
+`--reuse-runs` option checks completed references for matching protocol, training
+source, and installed packages, then trains only the new configuration.
+
+The [four-range short screen](notes/cosine_range_short_plan.md) uses the 2,560-pair,
+2-epoch × 20-batch × 128 development budget to compare cosine cooling ranges
+0.015→0.0025, 0.02→0.002, 0.025→0.001, and 0.03→0.0005. Launch all four with:
+
+```bash
+python -u scripts/run_cooling_suite.py --name cosine_range_short \
+  --configs cosine_range_a_short.yaml cosine_range_b_short.yaml \
+            cosine_range_c_short.yaml cosine_range_d_short.yaml
+```
+
+The [larger confirmation plan](notes/cosine_extreme_400_plan.md) runs
+`cooling_cosine_extreme_400.yaml` (0.03→0.0005) on the same 51,200-pair,
+800-update protocol as the saved baseline and prior cosine schedules, reusing
+those measured references. Seed remains 42 until a separate replication is run.
+
+Plot legends now use `cosine_top_bottom` labels derived from the configured
+temperatures, such as `cosine_0.03_0.0025`, and `fixed_0.01` for the control.
+Budget suffixes and unique IDs remain in provenance rather than legends. CSV
+summaries have a readable `experiment` column. The two-new-run floor comparison
+is documented in [notes/cosine_floor_plan.md](notes/cosine_floor_plan.md).
+
+For the [seed-82 replication](notes/cosine_seed82_plan.md), run
+`python -u scripts/run_seed_replication.py`. It changes the training seed to 82
+while `data_seed: 42` preserves the selected training and validation examples.
+Existing configs without `data_seed` retain the original coupled seed behavior.
+The seed-aware wrapper compares with the measured seed-42 winner, checks identical
+selected data and execution code, and labels plots with their training seeds.
+
+The [SGD temperature comparison](notes/sgd_comparison_plan.md) runs the same
+larger protocol with Nesterov SGD (momentum 0.9, initial lr 0.01, weight decay
+0.02), comparing `sgd_fixed_0.01` with `sgd_cosine_0.03_0.005`:
+
+```bash
+python -u scripts/run_cooling_suite.py --name sgd_temperature_comparison \
+  --configs sgd_fixed_0p01.yaml sgd_cosine_0p03_0p005.yaml
+```
+
+The two SGD runs share all non-temperature settings. AdamW uses different
+optimizer-specific hyperparameters, so an optimizer ranking requires further
+tuning. Legends add the SGD prefix to distinguish these results from AdamW.
+
+The [short fixed-temperature SGD LR sweep](notes/sgd_lr_short_plan.md) compares
+initial learning rates 0.001, 0.003, 0.01, and 0.03 with temperature 0.01 and
+Nesterov momentum 0.9. Use `--vary-learning-rate` to explicitly permit differing
+LR histories while enforcing all other settings stay matched:
+
+```bash
+python -u scripts/run_cooling_suite.py --name sgd_lr_short --vary-learning-rate \
+  --configs sgd_lr_0p001_short.yaml sgd_lr_0p003_short.yaml \
+            sgd_lr_0p01_short.yaml sgd_lr_0p03_short.yaml
+```
+
+Completed suite runs with AMP-skipped optimizer updates still receive plots and
+CSV exports, with `completed_with_warnings` status, skip counts, and actual
+successful-update counts. The budget counts attempted batches; skipped updates
+must be considered when comparing effective training effort. A genuinely missing
+batch or mismatched data/protocol still fails verification. Raw per-run logs and
+checkpoints remain available independently of the suite report.
+
+The [longer SGD LR calibration](notes/sgd_lr_medium_plan.md) uses the same fixed
+temperature and momentum with 12,800 pairs, 2 epochs × 100 batches × 128, and
+initial LRs 0.003, 0.01, and 0.03. It uses the larger validation subsets:
+
+```bash
+python -u scripts/run_cooling_suite.py --name sgd_lr_medium --vary-learning-rate \
+  --configs sgd_lr_0p003_medium.yaml sgd_lr_0p01_medium.yaml sgd_lr_0p03_medium.yaml
+```
 
 The runner evaluates before training and after every configured number of epochs,
 including the final epoch. Metrics are percentages:

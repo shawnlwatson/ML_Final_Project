@@ -1,0 +1,4 @@
+extends: sgd_lr_short.yaml
+name: sgd_fixed_0p01_lr_0p01
+training:
+  lr: 0.01

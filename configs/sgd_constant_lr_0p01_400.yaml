@@ -1,0 +1,4 @@
+extends: sgd_constant_lr_0p03_400.yaml
+name: sgd_fixed_0p01_constant_lr_0p01_2e400b
+training:
+  lr: 0.01

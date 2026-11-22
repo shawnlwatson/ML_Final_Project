@@ -1,0 +1,16 @@
+extends: baseline_laptop.yaml
+name: final_adamw_cosine_0p03_0p005_100k_30e
+data_seed: 42
+training:
+  temp: 0.03
+temperature:
+  schedule: cosine
+  start: 0.03
+  end: 0.005
+  history_policy: retain_ema
+runtime:
+  preserve_checkpoint_bn: true
+  eval_amp: false
+checkpoint:
+  resumable: true
+  keep_every_epoch: true

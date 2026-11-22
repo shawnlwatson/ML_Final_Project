@@ -1,5 +1,21 @@
 # Saved experimental figures and summaries
 
+## Consolidated report views
+
+The current report entry points are organized by optimizer and decision:
+
+| Optimizer | Promising candidates and controls | Discarded trials and superseded screens |
+|---|---|---|
+| AdamW | [Comparison](adamw/promising/README.md) | [Comparison](adamw/discarded/README.md) |
+| SGD | [Comparison](sgd/promising/README.md) | [Comparison](sgd/discarded/README.md) |
+
+Each contains a comparison chart and final/best-epoch CSV metrics. Budgets and
+validation protocols are plotted separately. Failed jobs are not scored from
+their initial validation. Local raw evidence is in `results/archive/`; weights
+remain in `checkpoints/`. No raw files or weights were deleted.
+
+The sections below are historical snapshots of earlier comparisons.
+
 These small, selected artifacts are committed so results remain visible on GitHub.
 Raw run logs, full source/environment snapshots, data, and model weights remain
 under the ignored `results/`, `data/`, and `checkpoints/` directories locally.

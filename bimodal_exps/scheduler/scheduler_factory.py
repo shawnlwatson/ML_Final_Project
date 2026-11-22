@@ -9,6 +9,10 @@ from .plateau_lr import PlateauLRScheduler
 
 def create_scheduler(args, optimizer):
     num_epochs = args.epochs
+    if getattr(optimizer, 'adaptive_learning_rate', False) and args.sched != 'none':
+        raise ValueError('Hypergradient SGD owns its LR; set sched=none')
+    if args.sched == 'none':
+        return None, num_epochs
 
     if getattr(args, 'lr_noise', None) is not None:
         lr_noise = getattr(args, 'lr_noise')

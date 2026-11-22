@@ -1,0 +1,5 @@
+extends: sgd_fixed_lr_0p01_temp_cosine_0p03_0p005_400.yaml
+name: sgd_cosine_lr_0p01_0p0001_cosine_0p03_0p005_2e400b
+learning_rate:
+  schedule: cosine_per_batch
+  end: 0.0001

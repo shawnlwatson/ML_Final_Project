@@ -1,0 +1,7 @@
+extends: cooling_cosine.yaml
+name: cosine_range_015_0025_2e20b
+training:
+  temp: 0.015
+temperature:
+  start: 0.015
+  end: 0.0025

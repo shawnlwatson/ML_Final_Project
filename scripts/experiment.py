@@ -63,6 +63,13 @@ def select_indices(total, count, seed):
     return sorted(random.Random(seed).sample(range(total), count))
 
 
+def data_selection_seed(config):
+    value = config.get('data_seed', config['seed'])
+    if type(value) is not int or not 0 <= value < 2**32:
+        raise ValueError('Data selection seed must be an integer in [0, 2**32)')
+    return value
+
+
 def imagenet_indices(samples, classes, count, seed):
     """Round-robin stratification retains the original ImageFolder class labels."""
     if count is None:
@@ -140,6 +147,16 @@ def prepare(config):
     from torchvision import datasets
     from temperature import validate_schedule
     args = build_args(config)
+    from learning_rate import validate_batch_lr
+    validate_batch_lr(config, args)
+    if args.opt.lower() == 'hyper_sgd':
+        import math
+        if args.sched != 'none' or args.warmup_epochs != 0:
+            raise ValueError('Hypergradient SGD requires sched=none and warmup_epochs=0')
+        if not all(math.isfinite(x) for x in (args.lr, args.hypergrad_lr, args.hyper_min_lr, args.hyper_max_lr)):
+            raise ValueError('Hypergradient LR settings must be finite')
+        if args.hypergrad_lr < 0 or not 0 < args.hyper_min_lr <= args.lr <= args.hyper_max_lr:
+            raise ValueError('Invalid hypergradient rate or LR bounds')
     settings = config.get('temperature', {'schedule': 'fixed', 'start': args.temp,
                                           'end': args.temp, 'history_policy': 'retain_ema'})
     validate_schedule(settings, args.temp)
@@ -170,7 +187,7 @@ def prepare(config):
                    for key in ('train_annotations', 'coco_annotations')}
     if config['mode'] == 'assignment' and len(annotations['train_annotations']) != 100000:
         raise ValueError('Assignment mode expects the supplied 100,000 training pairs')
-    seed = config['seed']
+    seed = data_selection_seed(config)
     ti = select_indices(len(annotations['train_annotations']), config['subset']['train'], seed)
     vi = select_indices(len(annotations['coco_annotations']), config['subset']['coco'], seed)
     if len(ti) < args.batch_size_train:
@@ -195,13 +212,17 @@ def prepare(config):
         'training_batches_per_epoch': len(ti) // args.batch_size_train,
         'source_counts': {**{k: len(v) for k, v in annotations.items()}, 'imagenet': len(image_data)},
     }
-    protocol = {'mode': config['mode'], 'seed': seed, 'subset': config['subset'],
+    protocol = {'mode': config['mode'], 'seed': config['seed'], 'subset': config['subset'],
                 'manifest_sha256': digest(manifest), 'evaluation': config['evaluation'],
                 'image_res': args.image_res, 'epochs': args.epochs,
                 'batch_size_train': args.batch_size_train,
                 'gradient_checkpointing': config['runtime']['gradient_checkpointing'],
                 'cudnn_enabled': config['runtime']['cudnn_enabled'],
                 'temperature_history_policy': settings['history_policy']}
+    if config['runtime'].get('preserve_checkpoint_bn'):
+        protocol['checkpoint_bn_single_update'] = True
+    if 'eval_amp' in config['runtime']:
+        protocol['evaluation_amp'] = config['runtime']['eval_amp']
     args.train_file = str(paths['train_annotations'])
     args.train_image_root = str(paths['train_images'])
     return args, paths, annotations, ti, vi, ii, manifest, protocol
@@ -215,7 +236,7 @@ def seed_worker(worker_id):
     np.random.seed(seed)
 
 
-def execute(config, prepared, run_dir, checkpoint_dir, evaluate_checkpoint=None):
+def execute(config, prepared, run_dir, checkpoint_dir, evaluate_checkpoint=None, resume_checkpoint=None):
     import clip
     import numpy as np
     import torch
@@ -288,6 +309,9 @@ def execute(config, prepared, run_dir, checkpoint_dir, evaluate_checkpoint=None)
     if config['runtime']['gradient_checkpointing']:
         model.visual_encoder.set_grad_checkpointing(True)
         model.text_encoder.gradient_checkpointing_enable()
+        if config['runtime'].get('preserve_checkpoint_bn'):
+            from checkpoint_bn import preserve_checkpoint_batchnorm
+            preserve_checkpoint_batchnorm(model.visual_encoder)
     args.output_dir = str(run_dir)
     # Callback is deliberately omitted from saved argument dictionaries.
     saved_args = vars(args).copy()
@@ -296,7 +320,7 @@ def execute(config, prepared, run_dir, checkpoint_dir, evaluate_checkpoint=None)
 
     def validate(epoch):
         print(f'Validation at epoch {epoch}', flush=True)
-        with torch.cuda.amp.autocast(enabled=args.use_amp):
+        with torch.cuda.amp.autocast(enabled=config['runtime'].get('eval_amp', args.use_amp)):
             scores = clip.evaluation(model, coco_loader, tokenizer, 'cuda', args)
             retrieval = clip.itm_eval(*scores, coco_data.txt2img, coco_data.img2txt)
             classification = clip.zeroshot_transfer(model, imagenet_loader, 'imagenet', tokenizer,
@@ -324,18 +348,55 @@ def execute(config, prepared, run_dir, checkpoint_dir, evaluate_checkpoint=None)
     optimizer = create_optimizer(args, model)
     scheduler, _ = create_scheduler(args, optimizer)
     scaler = torch.cuda.amp.GradScaler(enabled=args.use_amp) if args.use_amp else None
-    if config['evaluation']['before_training']:
+    if config['evaluation']['before_training'] and not resume_checkpoint:
         validate(0)
     best_score = float('-inf')
+    first_epoch, pending_validation = 0, False
+    resumable = config['checkpoint'].get('resumable', False)
+    if resumable and args.ita_type != 'sogclr':
+        raise ValueError('Full training-state checkpointing currently supports SogCLR only')
+    if resume_checkpoint:
+        from training_state import restore
+        state = torch.load(resume_checkpoint, map_location='cpu')
+        if state['config'] != config or state['protocol_sha256'] != digest(protocol):
+            raise ValueError('Resume checkpoint configuration or data protocol differs')
+        restore(state, model, optimizer, scheduler, scaler, generator)
+        first_epoch, pending_validation = state['epoch'], state['pending_validation']
+        best_score = state['best_score']
+        start -= state['elapsed_seconds']
+        for name, offset in state['log_offsets'].items():
+            path = run_dir / name
+            if path.exists():
+                with path.open('r+b') as stream:
+                    stream.truncate(offset)
+        print(f'Resuming at epoch {first_epoch + 1}, validation pending={pending_validation}', flush=True)
+        del state
+
+    def save_resume(epoch, pending):
+        if not resumable:
+            return
+        from training_state import atomic_save, capture
+        offsets = {name: (run_dir / name).stat().st_size if (run_dir / name).exists() else 0
+                   for name in ('steps.jsonl', 'epochs.jsonl', 'validation.jsonl')}
+        state = capture(model, optimizer, scheduler, scaler, generator, config, digest(protocol),
+                        epoch, pending, best_score, time.monotonic() - start, offsets)
+        atomic_save(state, checkpoint_dir / 'resume_last.pth')
     from temperature import temperature_at_step
+    from learning_rate import cosine_lr
+    initial_group_lrs = [group['lr'] for group in optimizer.param_groups]
 
     def batch_start_callback(epoch, batch, batches):
+        if config.get('learning_rate'):
+            value = cosine_lr(args.lr, config['learning_rate']['end'],
+                              epoch * batches + batch, args.epochs * batches)
+            for group, initial_lr in zip(optimizer.param_groups, initial_group_lrs):
+                group['lr'] = value * initial_lr / args.lr
         value = temperature_at_step(config['temperature'], epoch * batches + batch, args.epochs * batches)
         # This is the actual estimator temperature; tau_init is an iSogCLR setting.
         model.temp = value
         model.criterion.temperature = value
 
-    if args.ita_type == 'sogclr':
+    if args.ita_type == 'sogclr' or config.get('learning_rate'):
         args.batch_start_callback = batch_start_callback
 
     def step_callback(epoch, batch, batches, loss, lr, amp_scale, optimizer_step_skipped):
@@ -347,19 +408,28 @@ def execute(config, prepared, run_dir, checkpoint_dir, evaluate_checkpoint=None)
                'peak_gpu_memory_mb': torch.cuda.max_memory_allocated() / 2**20,
                'amp_scale': amp_scale, 'optimizer_step_skipped': optimizer_step_skipped,
                'temperature': float(model.criterion.temperature) if args.ita_type == 'sogclr' else None}
+        if getattr(optimizer, 'adaptive_learning_rate', False):
+            row.update(hypergradient=None if optimizer_step_skipped else optimizer.last_hypergradient,
+                       hyper_lr_clamped=None if optimizer_step_skipped else optimizer.last_lr_clamped,
+                       optimizer_successful_steps=optimizer.successful_steps)
         append_json(run_dir / 'steps.jsonl', row)
         print(f"Step {row['step']}: loss={loss:.6f}, lr={lr:.6g}, temperature={row['temperature']}, "
               f"peak GPU={row['peak_gpu_memory_mb']:.0f} MB", flush=True)
 
     args.step_callback = step_callback
-    for epoch in range(args.epochs):
-        epoch_start = time.monotonic()
-        stats = clip.train(model, train_loader, optimizer, tokenizer, epoch, args.epochs,
-                           args.warmup_epochs, 'cuda', scheduler, scaler, args)
-        row = {'epoch': epoch + 1, **stats, 'epoch_seconds': time.monotonic() - epoch_start,
-               'elapsed_seconds': time.monotonic() - start,
-               'peak_gpu_memory_mb': torch.cuda.max_memory_allocated() / 2**20}
-        append_json(run_dir / 'epochs.jsonl', row)
+    for epoch in range(first_epoch, args.epochs):
+        if not pending_validation:
+            epoch_start = time.monotonic()
+            stats = clip.train(model, train_loader, optimizer, tokenizer, epoch, args.epochs,
+                               args.warmup_epochs, 'cuda', scheduler, scaler, args)
+            row = {'epoch': epoch + 1, **stats, 'epoch_seconds': time.monotonic() - epoch_start,
+                   'elapsed_seconds': time.monotonic() - start,
+                   'peak_gpu_memory_mb': torch.cuda.max_memory_allocated() / 2**20}
+            append_json(run_dir / 'epochs.jsonl', row)
+            save_resume(epoch, True)
+        pending_validation = False
+        optimizer.zero_grad(set_to_none=True)
+        torch.cuda.empty_cache()
         result = None
         if (epoch + 1) % config['evaluation']['every_epochs'] == 0 or epoch + 1 == args.epochs:
             result = validate(epoch + 1)
@@ -379,6 +449,7 @@ def execute(config, prepared, run_dir, checkpoint_dir, evaluate_checkpoint=None)
             shutil.copyfile(target, checkpoint_dir / 'best.pth')
         if scheduler:
             scheduler.step(epoch + args.warmup_epochs + 1)
+        save_resume(epoch + 1, False)
         from plot_results import plot
         plot([run_dir], run_dir / 'plots')
     print(f'Finished. Best validation score: {best_score:.4f}', flush=True)
@@ -390,6 +461,7 @@ def main():
     parser.add_argument('--set', action='append', default=[], metavar='KEY=VALUE')
     parser.add_argument('--dry-run', action='store_true', help='Validate config/data without loading models')
     parser.add_argument('--evaluate', type=Path, metavar='CHECKPOINT', help='Evaluate a trusted local checkpoint')
+    parser.add_argument('--resume', type=Path, metavar='RUN_DIRECTORY', help='Resume an existing run from its latest full-state epoch boundary')
     cli = parser.parse_args()
     os.chdir(ROOT)
     os.environ.setdefault('TOKENIZERS_PARALLELISM', 'false')
@@ -408,6 +480,37 @@ def main():
         return
     if cli.evaluate and not cli.evaluate.resolve().is_file():
         raise FileNotFoundError(cli.evaluate)
+    if cli.resume:
+        if cli.evaluate:
+            parser.error('--resume and --evaluate are mutually exclusive')
+        from result_paths import resolve_result
+        run_dir = resolve_result(cli.resume)
+        metadata = json.loads((run_dir / 'metadata.json').read_text())
+        if metadata.get('status') == 'running' and Path(f'/proc/{metadata.get("pid", -1)}').exists():
+            raise RuntimeError('Run appears to be active; refusing concurrent resume')
+        checkpoint_dir = Path(metadata['checkpoint_dir'])
+        resume_checkpoint = checkpoint_dir / 'resume_last.pth'
+        if not resume_checkpoint.exists():
+            raise FileNotFoundError('No full training checkpoint; model-only checkpoints cannot resume training')
+        if yaml.safe_load((run_dir / 'config.yaml').read_text()) != config:
+            raise ValueError('Resume config differs from the recorded run')
+        with zipfile.ZipFile(run_dir / 'source.zip') as archive:
+            sources = list((ROOT / 'bimodal_exps').rglob('*.py'))
+            sources += [ROOT / 'scripts' / name for name in (
+                'experiment.py', 'training_state.py', 'checkpoint_bn.py', 'temperature.py', 'learning_rate.py')]
+            for source in sources:
+                if archive.read(str(source.relative_to(ROOT))) != source.read_bytes():
+                    raise ValueError(f'Resume training source changed: {source}')
+        packages = {f'{d.metadata["Name"]}=={d.version}' for d in importlib.metadata.distributions()}
+        if packages != set((run_dir / 'packages.txt').read_text().splitlines()):
+            raise ValueError('Resume packages differ')
+        metadata.setdefault('resumptions', []).append(datetime.now(timezone.utc).isoformat())
+        metadata['status'] = 'running'
+        metadata['pid'] = os.getpid()
+        metadata.pop('error', None)
+        metadata.pop('finished_utc', None)
+        run_recorded(config, prepared, run_dir, checkpoint_dir, metadata, resume_checkpoint=resume_checkpoint)
+        return
     now = datetime.now(timezone.utc)
     run_id = f"{now:%Y%m%dT%H%M%SZ}_{config['name']}_{uuid.uuid4().hex[:6]}"
     run_dir, checkpoint_dir = ROOT / 'results' / run_id, ROOT / 'checkpoints' / run_id
@@ -423,7 +526,7 @@ def main():
                     archive.write(path, path.relative_to(ROOT))
     packages = sorted(f'{d.metadata["Name"]}=={d.version}' for d in importlib.metadata.distributions())
     (run_dir / 'packages.txt').write_text('\n'.join(packages) + '\n')
-    metadata = {'run_id': run_id, 'started_utc': now.isoformat(), 'status': 'running',
+    metadata = {'run_id': run_id, 'started_utc': now.isoformat(), 'status': 'running', 'pid': os.getpid(),
                 'git_commit': git('rev-parse', 'HEAD'), 'git_status': git('status', '--porcelain'),
                 'python': sys.version, 'executable': sys.executable,
                 'checkpoint_dir': str(checkpoint_dir), 'protocol': prepared[7],
@@ -433,12 +536,19 @@ def main():
     metadata_path = run_dir / 'metadata.json'
     metadata_path.write_text(json.dumps(metadata, indent=2))
     print('Run:', run_dir, flush=True)
+    run_recorded(config, prepared, run_dir, checkpoint_dir, metadata,
+                 evaluate_checkpoint=cli.evaluate.resolve() if cli.evaluate else None)
+
+
+def run_recorded(config, prepared, run_dir, checkpoint_dir, metadata, evaluate_checkpoint=None, resume_checkpoint=None):
+    metadata_path = run_dir / 'metadata.json'
+    metadata_path.write_text(json.dumps(metadata, indent=2))
     stdout, stderr = sys.stdout, sys.stderr
     started = time.monotonic()
-    with (run_dir / 'console.log').open('w', buffering=1) as log:
+    with (run_dir / 'console.log').open('a' if resume_checkpoint else 'w', buffering=1) as log:
         sys.stdout, sys.stderr = Tee(stdout, log), Tee(stderr, log)
         try:
-            execute(config, prepared, run_dir, checkpoint_dir, cli.evaluate.resolve() if cli.evaluate else None)
+            execute(config, prepared, run_dir, checkpoint_dir, evaluate_checkpoint, resume_checkpoint)
             metadata['status'] = 'completed'
         except BaseException as error:
             metadata['status'] = 'interrupted' if isinstance(error, KeyboardInterrupt) else 'failed'

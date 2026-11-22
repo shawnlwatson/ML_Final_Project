@@ -1,0 +1,7 @@
+extends: sgd_constant_lr_0p03_400.yaml
+name: hyper_sgd_fixed_0p01_lr0_0p03_2e400b
+training:
+  opt: hyper_sgd
+  hypergrad_lr: 0.000001
+  hyper_min_lr: 0.00001
+  hyper_max_lr: 0.1

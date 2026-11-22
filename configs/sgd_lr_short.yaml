@@ -1,0 +1,6 @@
+extends: sgd_fixed_0p01.yaml
+name: sgd_fixed_0p01_lr_short
+subset:
+  train: 2560
+  coco: 128
+  imagenet: 1000

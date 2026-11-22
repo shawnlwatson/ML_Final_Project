@@ -1,0 +1,4 @@
+extends: sgd_batch_cosine_lr_0p01_400.yaml
+name: sgd_lr_cosine_0p003_0p0001_2e400b
+training:
+  lr: 0.003

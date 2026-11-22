@@ -76,7 +76,7 @@ def train(model, data_loader, optimizer, tokenizer, epoch, max_epoch, warmup_ste
         text_input = tokenizer(text, padding='max_length', truncation=True, max_length=30, return_tensors="pt").to(device)
         
         # set learning rate for temperature network
-        if len(optimizer.param_groups) > 2:
+        if len(optimizer.param_groups) > 2 and not getattr(optimizer, 'adaptive_learning_rate', False):
             optimizer.param_groups[2]["lr"] = optimizer.param_groups[0]["lr"] / 10.0
 
         if grad_scaler is None:
@@ -607,7 +607,8 @@ def main(args):
         if args.evaluate: 
             break
            
-        lr_scheduler.step(epoch+warmup_steps+1)  
+        if lr_scheduler is not None:
+            lr_scheduler.step(epoch+warmup_steps+1)
         if args.distributed:
             dist.barrier()     
         torch.cuda.empty_cache()
@@ -642,6 +643,9 @@ def get_parser():
     parser.add_argument('--opt', default='adamW')
     parser.add_argument('--sched', default='cosine')
     parser.add_argument('--lr', default=2e-4, type=float)
+    parser.add_argument('--hypergrad_lr', default=1e-6, type=float)
+    parser.add_argument('--hyper_min_lr', default=1e-5, type=float)
+    parser.add_argument('--hyper_max_lr', default=0.1, type=float)
     parser.add_argument('--lr_temp_net', default=1e-6, type=float)
     parser.add_argument('--wd_temp_net', default=1e-3, type=float,
                         help='weight decay for temperature network')

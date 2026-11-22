@@ -122,6 +122,15 @@ class ExperimentTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 plot([root / 'first', root / 'second'], root / 'bad')
 
+    def test_plot_labels_use_actual_temperatures_without_budget_or_hash(self):
+        from plot_results import experiment_label
+        config = {'name': 'cooling_cosine_wide_2e400b',
+                  'training': {'ita_type': 'sogclr', 'temp': 0.015},
+                  'temperature': {'schedule': 'cosine', 'start': 0.015, 'end': 0.0025}}
+        self.assertEqual(experiment_label(config), 'cosine_0.015_0.0025')
+        self.assertEqual(experiment_label({'name': 'old_name_2e400b',
+                                         'training': {'ita_type': 'sogclr', 'temp': 0.01}}), 'fixed_0.01')
+
 
 if __name__ == '__main__':
     unittest.main()

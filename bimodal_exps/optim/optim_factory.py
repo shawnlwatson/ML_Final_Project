@@ -14,6 +14,7 @@ from .nvnovograd import NvNovoGrad
 from .radam import RAdam
 from .rmsprop_tf import RMSpropTF
 from .sgdp import SGDP
+from .hyper_sgd import HypergradientSGD
 
 try:
     from apex.optimizers import FusedNovoGrad, FusedAdam, FusedLAMB, FusedSGD
@@ -66,6 +67,12 @@ def create_optimizer(args, model, filter_bias_and_bn=True):
         opt_args['betas'] = args.opt_betas
     if hasattr(args, 'opt_args') and args.opt_args is not None:
         opt_args.update(args.opt_args)
+
+    if opt_lower == 'hyper_sgd':
+        return HypergradientSGD(parameters, lr=args.lr, momentum=args.momentum,
+                               weight_decay=weight_decay, nesterov=True,
+                               hypergrad_lr=args.hypergrad_lr,
+                               min_lr=args.hyper_min_lr, max_lr=args.hyper_max_lr)
 
     opt_split = opt_lower.split('_')
     opt_lower = opt_split[-1]

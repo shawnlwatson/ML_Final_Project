@@ -1,0 +1,18 @@
+[
+  {
+    "optimizer": "adamw",
+    "synthetic_updates": 2,
+    "train_peak_mib": 4485.45947265625,
+    "fp32_validation_stress_peak_mib": 2985.98388671875,
+    "hf_revision": "12040accade4e8a0f71eabdb258fecc2e7e948be",
+    "elapsed_seconds": 39.94305518499459
+  },
+  {
+    "optimizer": "sgd",
+    "synthetic_updates": 2,
+    "train_peak_mib": 4136.54345703125,
+    "fp32_validation_stress_peak_mib": 2634.44287109375,
+    "hf_revision": "12040accade4e8a0f71eabdb258fecc2e7e948be",
+    "elapsed_seconds": 31.3471838630212
+  }
+]

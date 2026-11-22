@@ -1,6 +1,7 @@
 [
   {
     "run_id": "20261116T234418Z_cooling_control_2e400b_a603db",
+    "experiment": "fixed_0.01",
     "mode": "development",
     "status": "completed",
     "loss": "sogclr",
@@ -13,10 +14,17 @@
     "imagenet_top1": 13.52,
     "assignment_score": 17.61225221622342,
     "last_loss": 0.0024265525862574577,
+    "start_temperature": 0.01,
+    "end_temperature": 0.01,
+    "final_epoch": 2,
+    "final_assignment_score": 17.61225221622342,
+    "skipped_optimizer_updates": 0,
+    "zero_loss_batches": 0,
     "peak_gpu_memory_mb": 4534.44482421875
   },
   {
     "run_id": "20261117T025441Z_cooling_cosine_2e400b_75f1b4",
+    "experiment": "cosine_0.01_0.005",
     "mode": "development",
     "status": "completed",
     "loss": "sogclr",
@@ -29,6 +37,12 @@
     "imagenet_top1": 13.5,
     "assignment_score": 18.518922882090248,
     "last_loss": 0.0023812276776880026,
+    "start_temperature": 0.01,
+    "end_temperature": 0.005,
+    "final_epoch": 2,
+    "final_assignment_score": 18.518922882090248,
+    "skipped_optimizer_updates": 0,
+    "zero_loss_batches": 0,
     "peak_gpu_memory_mb": 4534.44482421875
   }
 ]

@@ -1,0 +1,4 @@
+extends: sgd_constant_lr_0p03_medium.yaml
+name: sgd_fixed_0p01_constant_lr_0p03_2e400b
+subset:
+  train: 51200
