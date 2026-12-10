@@ -1,3 +1,6 @@
 temp_cooling/model/*.pth filter=lfs diff=lfs merge=lfs -text
 padl_v2_LION_best_ep30.pth filter=lfs diff=lfs merge=lfs -text
 padl_v2_LAMB_best_ep30.pth filter=lfs diff=lfs merge=lfs -text
+PADL_v1_checkpoint_30.pth filter=lfs diff=lfs merge=lfs -text
+PADL_v2_checkpoint_30.pth filter=lfs diff=lfs merge=lfs -text
+SogCLR_checkpoint_30.pth filter=lfs diff=lfs merge=lfs -text
