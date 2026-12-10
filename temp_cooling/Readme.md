@@ -136,4 +136,4 @@ The notebook saves `best.pth` and `last.pth` during new training runs. These con
 - AdamW comes from PyTorch; Lion and LAMB come from `timm`.
 - The ImageNet names and prompts were moved from the supplied evaluation code into `imagenet_reference.py` to keep the notebook readable.
 - Development experiments used the local laptop; the full runs reported above were completed on a labmate's RTX 5090.
-- Generative AI tools assisted with implementation, debugging, experiment organization, and documentation. The notebook was reviewed and rewritten block by block to confirm behavior and workflow.
+- Generative AI tools assisted with brainstorming, debugging, experiment organization, and documentation. The notebook was reviewed and rewritten block by block to confirm behavior and workflow.
