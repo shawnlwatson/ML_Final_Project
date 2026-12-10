@@ -21,7 +21,7 @@ Python 3 and a CUDA GPU are required. We trained with PyTorch 2.7. It uses the
 
 
 ## Data
-Download the data using the links in `course/README.md` and arrange it as:
+Download the data using the links in `README.md` in the codebase provided in the description document and arrange it as:
 
     clip_train/cc3m_train_subset.json
     clip_train/coco_val.json
