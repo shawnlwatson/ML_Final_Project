@@ -1,4 +1,0 @@
-run_id,mode,status,loss,optimizer,temperature_schedule,training_steps,best_epoch,image_to_text_r1,text_to_image_r1,imagenet_top1,assignment_score,last_loss,peak_gpu_memory_mb
-20261116T225111Z_cooling_control_2e20b_c3210e,development,completed,sogclr,adamw,fixed,40,2,6.25,2.34375,0.7,3.0979166666666664,0.0159795880317688,4534.44482421875
-20261116T230255Z_cooling_linear_2e20b_cd6cf4,development,completed,sogclr,adamw,linear,40,2,5.46875,1.875,0.6,2.6479166666666667,0.02906060218811035,4534.44482421875
-20261116T231434Z_cooling_cosine_2e20b_8eece9,development,completed,sogclr,adamw,cosine,40,2,5.46875,2.1875,0.6,2.752083333333333,0.030762147158384323,4534.44482421875

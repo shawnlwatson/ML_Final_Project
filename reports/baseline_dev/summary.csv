@@ -1,2 +1,0 @@
-run_id,mode,status,loss,optimizer,training_steps,best_epoch,image_to_text_r1,text_to_image_r1,imagenet_top1,assignment_score,last_loss,peak_gpu_memory_mb
-20261116T220544Z_baseline_sogclr_adamw_dev_77494d,development,completed,sogclr,adamw,8,1,2.34375,0.78125,0.3,1.1416666666666666,0.1223805770277977,4534.44482421875

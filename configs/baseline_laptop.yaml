@@ -1,8 +1,0 @@
-extends: baseline.yaml
-name: baseline_sogclr_adamw_laptop
-runtime:
-  # Retain true contrastive batch 128 within the 6 GB GPU.
-  gradient_checkpointing: true
-  # The installed GPU/driver/cuDNN combination produced NaNs in an FP16 conv.
-  # Native CUDA convolutions tested finite; this setting costs extra runtime.
-  cudnn_enabled: false
