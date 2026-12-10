@@ -112,12 +112,20 @@ zero-shot top-1 accuracy (%), measured on the validation sets.
 | `3284780` | cluster job ID |
 | `ep30` | epoch of the saved checkpoint |
 
+### Downloading the checkpoints
+
+**Option 1: browser.** Open the release page and download the files listed under "Assets":
+https://github.com/shawnlwatson/ML_Final_Project/releases/tag/pait-checkpoints
+
+**Option 2: GitHub CLI.**
+```bash
+gh release download pait-checkpoints -R shawnlwatson/ML_Final_Project -D checkpoints
+```
 
 ## Credits
-- `course/` is the CSCE 633 course codebase (SogCLR and iSogCLR).
 - `pait/nuclr.py` and the ζ update in `pait/zeta.py` are adapted from the NUCLR authors' code: https://github.com/bokun-wang/NUCLR
 - Lion and LAMB come from `timm`.
 - TAMU HPRC FASTER cluster was used for training and validation of the models.
 - Generative AI tools were used for code debugging,for helping me understand some concepts in the relevant papers and for helping me structure this README.
 
-If you face any issues in pertaining to the files and folders in this directory, please contact me at [saisugash04@tamu.edu](mailto:saisugash04@tamu.edu).
+If you face any issues pertaining to the files and folders in this directory, please contact me at [saisugash04@tamu.edu](mailto:saisugash04@tamu.edu).
