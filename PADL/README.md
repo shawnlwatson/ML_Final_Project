@@ -2,27 +2,38 @@
 
 **Author:** Josh Gibb
 
-This folder contains my implementation of Positive Alignment Deficit Loss (PADL) and its comparison against the original SogCLR loss function. All my PADL experiments were conducted using Google Colab with GPU acceleration.
+This folder contains my implementation of Positive Alignment Deficit Loss (PADL) and its comparison against the original SogCLR loss function. All my PADL experiments were conducted using Google Colab on the T4 GPU.
 
-## Requirements and Setup
+## Libraries and Requirements
 
-- Google Colab with a GPU runtime enabled.
-- `gibb_josh_PADL_complete.ipynb`.
-- Internet access to download the supplied course repository, pretrained encoder weights and datasets.
-- Sufficient disk space for the datasets and model checkpoints.
+### Main Libraries
 
-Open the notebook in Google Colab and select **Runtime > Change runtime type > GPU**. Run the preparation cells, which clone the original course repository, install the required packages and download and extract the four course dataset archives:
+- PyTorch (`torch`)
+- Torchvision
+- Transformers
+- Pandas
+- Matplotlib
+- Pillow (`PIL`)
+- IPython
+- gdown
 
-- `clip_train.tar.gz`
-- `cc3m_subset_100k.tar.gz`
-- `mscoco_val.tar.gz`
-- `val.tar`
+### Python Standard Libraries
 
-The notebook creates its working directory at `/content/PADL/`. Since Colab storage is temporary, save any required checkpoints and results before ending the session.
+- os
+- sys
+- pathlib
+- subprocess
+- runpy
+- math
+- shutil
+- ast
+- re
+- json
+- random
 
 ## Loss Functions
 
-My motivation for PADL was to explicitly encourage higher cosine similarity between matching image-text pairs, in addition to the relative separation encouraged by SogCLR.
+My motivation for PADL was to encourage higher cosine similarity between matching image-text pairs, in addition to the relative separation encouraged by SogCLR.
 
 **PADL (v1):** Adds a squared alignment deficit penalty to SogCLR for positive cosine similarities below a threshold, $\alpha$.
 
@@ -42,7 +53,7 @@ $$
 \mathcal{L}_{\mathrm{V2}} = \mathcal{L}_{\mathrm{SogCLR}} + \lambda_a \mathcal{L}_A + \lambda_u \mathcal{L}_U
 $$
 
-The loss functions are implemented in `train_padl.py` and `train_padl_v2.py`, which are generated within the notebook. Both extend the original SogCLR loss using PyTorch forward hooks without changing the encoder architecture.
+The loss functions are implemented in `train_padl.py` and `train_padl_v2.py`, which are can be found in the notebook. Both of these functions extend the original SogCLR loss using PyTorch forward hooks without changing the encoder architecture.
 
 ## Models
 
@@ -69,12 +80,6 @@ The PADL comparison uses the following loss settings:
 | Uniformity weight (v2 only) | 0.1 |
 | Uniformity parameter (v2 only) | 2.0 |
 | Random seed | 42 |
-
-## Running the Notebook
-
-Run the preparation cells followed by the training and evaluation cells for the desired model. The supplied notebook directly implements the three AdamW comparison runs. To run PADL (v2) with Lion or LAMB, adapt the optimizer argument and optimizer-specific hyperparameters in the training command and use a separate output directory for each run. The exact Lion and LAMB training configurations are not included in this notebook.
-
-The notebook also contains the validation comparison across training epochs and the embedding geometry diagnostics for SogCLR, PADL (v1) and PADL (v2). Model checkpoints are saved under `models/`, and evaluation results are saved under `results/`.
 
 ## Credits
 
