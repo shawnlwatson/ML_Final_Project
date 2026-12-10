@@ -1,9 +1,0 @@
-extends: sgd_constant_lr_0p01_400.yaml
-name: sgd_fixed_lr_0p01_cosine_0p03_0p005_2e400b
-training:
-  temp: 0.03
-temperature:
-  schedule: cosine
-  start: 0.03
-  end: 0.005
-  history_policy: retain_ema

@@ -1,5 +1,0 @@
-extends: sgd_constant_lr_0p01_400.yaml
-name: sgd_lr_cosine_0p01_0p0001_2e400b
-learning_rate:
-  schedule: cosine_per_batch
-  end: 0.0001

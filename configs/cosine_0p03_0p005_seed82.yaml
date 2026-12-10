@@ -1,5 +1,0 @@
-extends: cosine_0p03_0p005.yaml
-name: cosine_0p03_0p005_seed82
-seed: 82
-# Freeze both training and validation selections to the existing reference data.
-data_seed: 42

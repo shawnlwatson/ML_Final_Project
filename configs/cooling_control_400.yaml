@@ -1,6 +1,0 @@
-extends: cooling_control.yaml
-name: cooling_control_2e400b
-subset:
-  train: 51200
-  coco: 1000
-  imagenet: 5000

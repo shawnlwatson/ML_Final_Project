@@ -1,7 +1,0 @@
-extends: cooling_cosine_wide_400.yaml
-name: cooling_cosine_030_0005_2e400b
-training:
-  temp: 0.03
-temperature:
-  start: 0.03
-  end: 0.0005

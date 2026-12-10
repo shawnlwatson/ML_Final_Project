@@ -1,7 +1,0 @@
-extends: cosine_range_a_short.yaml
-name: cosine_range_020_0020_2e20b
-training:
-  temp: 0.02
-temperature:
-  start: 0.02
-  end: 0.002

@@ -1,5 +1,0 @@
-extends: cooling_control.yaml
-name: cooling_cosine_2e20b
-temperature:
-  schedule: cosine
-  end: 0.005

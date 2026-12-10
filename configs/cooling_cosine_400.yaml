@@ -1,5 +1,0 @@
-extends: cooling_control_400.yaml
-name: cooling_cosine_2e400b
-temperature:
-  schedule: cosine
-  end: 0.005

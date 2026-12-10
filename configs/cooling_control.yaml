@@ -1,8 +1,0 @@
-extends: baseline_dev.yaml
-name: cooling_control_2e20b
-subset:
-  train: 2560
-training:
-  epochs: 2
-checkpoint:
-  keep_every_epoch: true

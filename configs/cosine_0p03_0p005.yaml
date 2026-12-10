@@ -1,4 +1,0 @@
-extends: cooling_cosine_extreme_400.yaml
-name: cosine_0p03_0p005
-temperature:
-  end: 0.005

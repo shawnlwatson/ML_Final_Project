@@ -1,4 +1,0 @@
-extends: sgd_lr_medium.yaml
-name: sgd_fixed_0p01_lr_0p03_medium
-training:
-  lr: 0.03

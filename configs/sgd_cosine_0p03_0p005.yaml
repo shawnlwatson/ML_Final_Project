@@ -1,8 +1,0 @@
-extends: sgd_fixed_0p01.yaml
-name: sgd_cosine_0p03_0p005
-training:
-  temp: 0.03
-temperature:
-  schedule: cosine
-  start: 0.03
-  end: 0.005

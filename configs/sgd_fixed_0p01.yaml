@@ -1,8 +1,0 @@
-extends: cooling_control_400.yaml
-name: sgd_fixed_0p01
-data_seed: 42
-training:
-  opt: sgd
-  lr: 0.01
-  momentum: 0.9
-  weight_decay: 0.02

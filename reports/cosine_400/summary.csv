@@ -1,3 +1,0 @@
-run_id,experiment,mode,status,loss,optimizer,temperature_schedule,training_steps,best_epoch,image_to_text_r1,text_to_image_r1,imagenet_top1,assignment_score,last_loss,start_temperature,end_temperature,final_epoch,final_assignment_score,skipped_optimizer_updates,zero_loss_batches,peak_gpu_memory_mb
-20261116T234418Z_cooling_control_2e400b_a603db,fixed_0.01,development,completed,sogclr,adamw,fixed,800,2,23.1,16.216756648670266,13.52,17.61225221622342,0.0024265525862574577,0.01,0.01,2,17.61225221622342,0,0,4534.44482421875
-20261117T025441Z_cooling_cosine_2e400b_75f1b4,cosine_0.01_0.005,development,completed,sogclr,adamw,cosine,800,2,25.9,16.156768646270745,13.5,18.518922882090248,0.0023812276776880026,0.01,0.005,2,18.518922882090248,0,0,4534.44482421875
