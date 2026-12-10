@@ -24,7 +24,6 @@ def build_criterion(args, n_train, bsz, device='cuda'):
 
 
 def make_clip_class(args, n_train):
-    """A CLIP subclass bound to our args; course clip.main() constructs it with its usual kwargs."""
 
     class PaitCLIP(CourseCLIP):
         def __init__(self, ita_type=None, **kw):
