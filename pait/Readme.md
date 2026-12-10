@@ -82,7 +82,7 @@ Score = mean of image-to-text R@1, text-to-image R@1 and ImageNet top-1 (%).
 | PAIT-ε | 18.02 | 17.04 | 16.21 |
 
 ## Checkpoints
-PAIT_Checkpoints.zip contains the checkpoints for 15 trained models: 11 PAIT and 4 PAIT-ε. The names of the checkpoints are in such a way that it should be easy to infer the objective and optimizer configuration from the name of the `.pth` file. Refer to `Some important filenames` for more info.
+PAIT_Checkpoints.zip contains the checkpoints for 15 trained models: 11 PAIT and 4 PAIT-ε. The names of the checkpoints are in such a way that it should be easy to infer the objective and optimizer configuration from the name of the `.pth` file. Refer to `Some important terms in the checkpoint filenames` for more info.
 
 We evaluated every run at epochs 5, 10, 15, 20, 25 and 30 and kept the epoch with the best
 score. The score is the mean of MSCOCO image-to-text R@1, MSCOCO text-to-image R@1 and ImageNet
@@ -98,7 +98,7 @@ zero-shot top-1 accuracy (%), measured on the validation sets.
 | PAIT-ε | Lion | 17.04 | `pait_eps1e-5_eta1e-3_z3e-3_lr5e-6_wd0.8_lion_e30_s42_3285993_ep30.pth` |
 | PAIT-ε | LAMB | 16.21 | `pait_eps1e-5_eta1e-3_z3e-3_lr2.5e-4_lamb_e30_s42_3285997_ep30.pth` |
 
-## Some important filenames:
+## Some important terms in the checkpoint filenames:
 | Part | Meaning |
 |---|---|
 | `eps1e-5` | PAIT-ε with ε = 1e-5 (files without it are PAIT) |
