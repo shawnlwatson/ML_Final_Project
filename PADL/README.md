@@ -2,7 +2,7 @@
 
 **Author:** Josh Gibb
 
-This folder contains my implementation of Positive Alignment Deficit Loss (PADL) and its comparison against the original SogCLR loss function. All my PADL experiments using optimizer AdamW were conducted using Google Colab on the T4 GPU. Additional optimizer comparisons using Lion and LAMB were conducted on an RTX 5090.
+This folder contains my implementation of Positive Alignment Deficit Loss (PADL) and its comparison against the original SogCLR loss function. All my PADL experiments using the optimizer AdamW were conducted using Google Colab on the T4 GPU. Additional optimizer comparisons using Lion and LAMB were conducted on an RTX 5090.
 
 ## Libraries needed
 
