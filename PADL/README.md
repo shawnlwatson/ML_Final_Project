@@ -1,10 +1,10 @@
-# Positive Alignment Deficit Loss (PADL) - CSCE 633 Course Project
+# Positive Alignment Deficit Loss (PADL)
 
 **Author:** Josh Gibb
 
-This folder contains my implementation of Positive Alignment Deficit Loss (PADL) and its comparison against the original SogCLR loss function. All my PADL experiments were conducted using Google Colab on the T4 GPU.
+This folder contains my implementation of Positive Alignment Deficit Loss (PADL) and its comparison against the original SogCLR loss function. All my PADL experiments using optimizer AdamW were conducted using Google Colab on the T4 GPU. Additional optimizer comparisons using Lion and LAMB were conducted on an RTX 5090.
 
-## Libraries and Requirements
+## Libraries needed
 
 ### Main Libraries
 
