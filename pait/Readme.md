@@ -82,7 +82,7 @@ Score = mean of image-to-text R@1, text-to-image R@1 and ImageNet top-1 (%).
 | PAIT-ε | 18.02 | 17.04 | 16.21 |
 
 ## Checkpoints
-PAIT_Checkpoints.zip contains the checkpoints for 15 trained models: 11 PAIT and 4 PAIT-ε. The names of the checkpoints are in such a way that it should be easy to infer the objective and optimizer configuration from the name of the `.pth` file. Refer to `Some important terms in the checkpoint filenames` for more info.
+The checkpoints for PAIT, PAIT-ε and iSogCLR (just the tuned best ones) have been uploaded as releases due to their large size of each checkpoint. Refer to `Downloading the checkpoints` for more information on how to download them. The names of the checkpoints are in such a way that it should be easy to infer the objective and optimizer configuration from the name of the `.pth` file. Refer to `Some important terms in the checkpoint filenames` for more info.
 
 We evaluated every run at epochs 5, 10, 15, 20, 25 and 30 and kept the epoch with the best
 score. The score is the mean of MSCOCO image-to-text R@1, MSCOCO text-to-image R@1 and ImageNet
